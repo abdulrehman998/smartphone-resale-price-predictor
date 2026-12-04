@@ -24,7 +24,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Scraper
-        run: python -m src.scraper.olx_scraper
+        run: python -m src.scrapper.olx_scrapper
 
       - name: Run data normalizer
         run: python -m src.scraper.data_normalizer

@@ -10,7 +10,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Check specs file in workspace
+      - name: Verify repo root and files
         run: |
-          ls -la data/phone_specs_data || true
-          git ls-files data/phone_specs_data
+          pwd
+          ls -la
+          ls -la data/phone_specs_data

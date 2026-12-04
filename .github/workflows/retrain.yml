@@ -38,10 +38,14 @@ jobs:
       - name: Execute Retraining Pipeline
         run: python -m src.training.train
 
-      - name: Commit Updated Model Artifact
+      - name: Commit updated model
         run: |
+          git config --local user.name "github-actions[bot]"
           git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action Bot"
-          git add models/model_latest.joblib
-          git commit -m "auto: retrain model artifact [skip ci]" || exit 0
-          git push
+          git add models/latest_model.joblib
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update trained model artifact [skip ci]"
+            git push
+          else
+            echo "No changes to commit."
+          fi

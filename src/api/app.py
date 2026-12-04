@@ -1,0 +1,78 @@
+from contextlib import asynccontextmanager
+
+import joblib
+import numpy as np
+import pandas as pd
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+from .schemas import PredictionInput
+
+model_pipeline = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global model_pipeline
+    try:
+        model_pipeline = joblib.load("../../models/latest_model.joblib")
+        print("Model artifact loaded successfully.")
+    except Exception as e:
+        print(f"Failed to load model artifact: {e}")
+
+    yield
+    model_pipeline = None
+    print("App shutting down")
+
+
+app = FastAPI(
+    title="Smartphone Price Predictor API",
+    description="Inference API serving log-transformed Random Forest predictions in raw PKR",
+    version="1.0",
+    lifespan=lifespan,
+    telemetry={"tracing": False, "logs": False},
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Restrict to your domain in production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def inverse_log_price(price):
+    return np.expm1(price)
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "model_loaded": model_pipeline is not None}
+
+
+@app.post("/predict")
+def make_prediction(data: PredictionInput):
+    if model_pipeline is None:
+        raise HTTPException(
+            status_code=500, detail="Something went wrong, please try again later"
+        )
+    try:
+        input_df = pd.DataFrame(data.model_dump())
+        pred_log = model_pipeline.predict(input_df)[0]
+        pred_price = float(inverse_log_price(pred_log))
+
+        price_7_percent = float((pred_price * 7) / 100)
+        upper_bound = pred_price + price_7_percent
+        lower_bound = pred_price - price_7_percent
+
+        return {
+            "asking_price": float(np.round(pred_price, -2)),
+            "bargaining_range": {
+                "min": float(np.round(lower_bound, -2)),
+                "max": float(np.round(upper_bound, -2)),
+            },
+            "currency": "PKR",
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error occurred: {e}")

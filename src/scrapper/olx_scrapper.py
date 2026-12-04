@@ -27,7 +27,7 @@ HEADERS = {
     ),
 }
 
-OUTPUT_CSV = "olx_mobile_dataset.csv"
+OUTPUT_CSV = "../../data/olx/olx_raw.csv"
 
 
 def build_ndjson(offset=0, page_size=32):

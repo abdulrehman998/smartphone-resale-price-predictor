@@ -1,0 +1,11 @@
+.venv/
+.git/
+.github/
+catboost_info/
+data/olx/
+__pycache__/
+*.pyc
+*.pyo
+*.ipynb
+*.png
+pyrightconfig.json

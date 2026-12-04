@@ -180,19 +180,27 @@ def parse_hits(hits):
     return records
 
 
-def scrape_olx(target_records=5000, batch_size=32):
+def scrape_olx(target_records=5000, batch_size=32, max_age_hours=24):
     os.makedirs(os.path.dirname(OUTPUT_CSV), exist_ok=True)
     total_scraped = 0
     offset = 0
 
     if os.path.exists(OUTPUT_CSV):
-        existing_df = pd.read_csv(OUTPUT_CSV)
-        total_scraped = len(existing_df)
-        offset = total_scraped
-        print(
-            f"Resuming scrape. Found {total_scraped} existing records. Starting from"
-            f" offset {offset}..."
-        )
+        age_seconds = time.time() - os.path.getmtime(OUTPUT_CSV)
+        if age_seconds > max_age_hours * 3600:
+            os.remove(OUTPUT_CSV)
+            print(
+                f"Existing CSV is older than {max_age_hours} hours "
+                f"({age_seconds / 3600:.1f}h). Deleted and starting a fresh scrape."
+            )
+        else:
+            existing_df = pd.read_csv(OUTPUT_CSV)
+            total_scraped = len(existing_df)
+            offset = total_scraped
+            print(
+                f"Resuming scrape. Found {total_scraped} existing records. Starting from"
+                f" offset {offset}..."
+            )
 
     session = requests.Session()
     session.headers.update(HEADERS)

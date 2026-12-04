@@ -1,10 +1,12 @@
+import os
+
 import numpy as np
 import pandas as pd
 
 
 def simple_cleaner(df_raw: pd.DataFrame):
     # Cleaning and tranbsforming
-    df_raw = df_raw.drop(columns=["model_name"])
+    df_raw = df_raw.drop(columns=["model_name"], errors="ignore")
     df_clean = df_raw.dropna(
         subset=[
             "chipset",
@@ -17,14 +19,11 @@ def simple_cleaner(df_raw: pd.DataFrame):
             "release_year",
             "os_family",
         ]
-    )
-    df_clean["ram_capacity"] = df_clean["ram_capacity"].str.replace(
-        "GB", "", case=False, regex=False
-    )
-    df_clean["ram_capacity"] = df_clean["ram_capacity"].str.replace(
-        r"/[0-9]+", "", case=False, regex=True
-    )
-    df_clean["ram_capacity"] = pd.to_numeric(df_clean["ram_capacity"], errors="coerce")
+    ).copy()
+    ram_str = df_clean["ram_capacity"].astype(str)
+    ram_str = ram_str.str.replace("GB", "", case=False, regex=False)
+    ram_str = ram_str.str.replace(r"/[0-9]+", "", case=False, regex=True)
+    df_clean["ram_capacity"] = pd.to_numeric(ram_str, errors="coerce")
     df_clean["ram_capacity"] = pd.to_numeric(df_clean["ram_capacity"], errors="coerce")
     df_clean["os_family"] = np.where(
         df_clean["os_family"].str.lower().str.contains(r"ios", case=False, regex=True),
@@ -135,11 +134,14 @@ def engineer_features(df: pd.DataFrame):
     df = df.copy()
 
     df["mah_per_inches"] = df["battery_mah"] / df["display_size_inches"]
-    df["listing_date"] = pd.to_datetime(df["listing_datetime_utc"])
-    years = pd.to_numeric(df["release_year"], errors="coerce").dropna().astype(int)
-    df["synthetic_release_date"] = pd.to_datetime(
-        years.astype(str) + "-07-01", format="%Y-%m-%d"
+    df["listing_date"] = pd.to_datetime(df["listing_datetime_utc"], errors="coerce")
+    years = pd.to_numeric(df["release_year"], errors="coerce")
+    release_dates = pd.to_datetime(
+        years.where(years.notna()).astype("Int64").astype(str) + "-07-01",
+        format="%Y-%m-%d",
+        errors="coerce",
     )
+    df["synthetic_release_date"] = release_dates
     df["device_age"] = (
         df["listing_date"] - df["synthetic_release_date"]
     ).dt.days / 365.25
@@ -159,6 +161,10 @@ def process_and_save_pipeline(input_path: str, output_path: str) -> pd.DataFrame
     df_step1 = simple_cleaner(df_raw)
     df_step2 = dynamic_relative_cleaning(df_step1)
     df_final = engineer_features(df_step2)
+
+    out_dir = os.path.dirname(output_path)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
 
     df_final.to_csv(output_path, index=False)
     print(

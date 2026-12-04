@@ -10,6 +10,7 @@ Pipeline to sanitize, de-identify, and normalize raw OLX mobile classifieds.
 """
 
 import hashlib
+import os
 
 import pandas as pd
 
@@ -90,6 +91,10 @@ def normalize_classifieds(
 
     available_cols = [c for c in final_cols if c in df_clean.columns]
     df_clean = df_clean[available_cols]
+
+    out_dir = os.path.dirname(output_path)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
 
     print(f"Sanitization Complete: Retained {len(df_clean)}/{total_raw} listings.")
     df_clean.to_csv(output_path, index=False)

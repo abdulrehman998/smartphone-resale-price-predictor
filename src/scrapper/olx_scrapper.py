@@ -179,6 +179,7 @@ def parse_hits(hits):
 
 
 def scrape_olx(target_records=5000, batch_size=32):
+    os.makedirs(os.path.dirname(OUTPUT_CSV), exist_ok=True)
     total_scraped = 0
     offset = 0
 

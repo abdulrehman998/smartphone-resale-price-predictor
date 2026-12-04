@@ -8,6 +8,7 @@ Joins normalized Pakistani mobile classifieds (OLX) with clean device specificat
 - Preserves local Pakistani market variables (PTA, JV status, spatial coordinates)
 """
 
+import os
 import re
 
 import pandas as pd
@@ -75,8 +76,12 @@ def merge_pk_classifieds_with_specs(
 
     df_specs["match_key"] = df_specs["model_name"].apply(normalize_device_key)
 
-    # Deduplicate specs to guarantee clean 1-to-1 matching
-    df_specs_unique = df_specs.drop_duplicates(subset=["match_key"]).copy()
+    # Deduplicate specs to guarantee clean 1-to-1 matching (exclude empty keys)
+    df_specs_unique = (
+        df_specs[df_specs["match_key"] != ""]
+        .drop_duplicates(subset=["match_key"])
+        .copy()
+    )
 
     cls_unique_keys = df_cls["match_key"].unique()
     specs_candidates = df_specs_unique["match_key"].tolist()
@@ -103,7 +108,7 @@ def merge_pk_classifieds_with_specs(
             mapping[c_key] = c_key
             matched_exact += 1
         # 2. Fuzzy match fallback
-        elif process is not None:
+        elif process is not None and specs_candidates:
             match = process.extractOne(
                 c_key,
                 specs_candidates,
@@ -150,6 +155,10 @@ def merge_pk_classifieds_with_specs(
         f"Enrichment Complete: {augmented_count}/{total_listings} listings"
         f" ({pct:.1f}%) augmented with hardware specs."
     )
+
+    out_dir = os.path.dirname(output_path)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
 
     df_merged.to_csv(output_path, index=False)
     print(f"Saved augmented dataset to: {output_path}")

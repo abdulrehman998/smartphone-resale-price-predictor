@@ -1,3 +1,5 @@
+import os
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -16,7 +18,7 @@ from sklearn.model_selection import KFold, cross_val_predict
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
 
-model_path = "../../model/latest_model.joblib"
+model_path = "../../models/latest_model.joblib"
 
 
 def log_price(price):
@@ -96,36 +98,39 @@ kf_cv = KFold(n_splits=5, random_state=42, shuffle=True)
 
 
 def train_and_save_model():
-    try:
-        df = pd.read_csv("../../data/olx/olx_augmented.csv")
+    df = pd.read_csv("../../data/olx/olx_augmented_cleaned.csv")
 
-        X = df.drop(columns=["price_pkr"])
-        Y = df["price_pkr"]
+    X = df.drop(columns=["price_pkr"])
+    Y = df["price_pkr"]
 
-        y_log = log_price(Y)
-        pred_log = cross_val_predict(final_pipeline, X, Y, cv=kf_cv)
+    y_log = log_price(Y)
+    pred_log = cross_val_predict(final_pipeline, X, y_log, cv=kf_cv)
 
-        pred = inverse_log_price(pred_log)
+    pred = inverse_log_price(pred_log)
 
-        mse = mean_squared_error(Y, pred)
-        rmse = root_mean_squared_error(Y, pred)
-        r2 = r2_score(Y, pred)
-        r2_log = r2_score(Y, pred_log)
-        mae = mean_absolute_error(Y, pred)
-        mape = mean_absolute_percentage_error(Y, pred)
+    mse = mean_squared_error(Y, pred)
+    rmse = root_mean_squared_error(Y, pred)
+    r2 = r2_score(Y, pred)
+    r2_log = r2_score(y_log, pred_log)
+    mae = mean_absolute_error(Y, pred)
+    mape = mean_absolute_percentage_error(Y, pred)
 
-        print("Latest model performance:")
-        print(f"MAE: {mae}")
-        print(f"MAPE: {mape}")
-        print(f"MSE: {mse}")
-        print(f"RMSE: {rmse}")
-        print(f"R2: {r2}")
-        print(f"R2 Log: {r2_log}")
-        final_pipeline.fit(X, y_log)
-        joblib.dump(final_pipeline, model_path)
-        print(f"Latest model saved to {model_path}")
-    except Exception as e:
-        print(f"Error: {e}")
+    print("Latest model performance:")
+    print(f"MAE: {mae}")
+    print(f"MAPE: {mape}")
+    print(f"MSE: {mse}")
+    print(f"RMSE: {rmse}")
+    print(f"R2: {r2}")
+    print(f"R2 Log: {r2_log}")
+
+    final_pipeline.fit(X, y_log)
+
+    out_dir = os.path.dirname(model_path)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+
+    joblib.dump(final_pipeline, model_path)
+    print(f"Latest model saved to {model_path}")
 
 
 if __name__ == "__main__":

@@ -7,6 +7,9 @@ jobs:
   retrain-model:
     runs-on: ubuntu-latest
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
       - name: Check specs file in workspace
         run: |
           ls -la data/phone_specs_data || true

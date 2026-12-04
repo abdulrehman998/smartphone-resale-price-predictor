@@ -1,7 +1,9 @@
-import os
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+BASE_DIR = Path(__file__).resolve().parents[2]
 
 
 def simple_cleaner(df_raw: pd.DataFrame):
@@ -149,12 +151,17 @@ def engineer_features(df: pd.DataFrame):
     return df
 
 
-def process_and_save_pipeline(input_path: str, output_path: str) -> pd.DataFrame:
+def process_and_save_pipeline(
+    input_path: str | Path, output_path: str | Path
+) -> pd.DataFrame:
     """Reads raw dataset from input_path, executes full cleaning and feature
 
     engineering pipeline sequentially, and saves processed DataFrame to
     output_path.
     """
+    input_path = Path(input_path)
+    output_path = Path(output_path)
+
     df_raw = pd.read_csv(input_path)
 
     # Sequential execution: Simple Clean -> Relative Dynamic Clean -> Feature Engineering
@@ -162,9 +169,7 @@ def process_and_save_pipeline(input_path: str, output_path: str) -> pd.DataFrame
     df_step2 = dynamic_relative_cleaning(df_step1)
     df_final = engineer_features(df_step2)
 
-    out_dir = os.path.dirname(output_path)
-    if out_dir:
-        os.makedirs(out_dir, exist_ok=True)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     df_final.to_csv(output_path, index=False)
     print(
@@ -175,8 +180,8 @@ def process_and_save_pipeline(input_path: str, output_path: str) -> pd.DataFrame
 
 
 if __name__ == "__main__":
-    input_file_path = "../../data/olx/olx_augmented.csv"
-    output_file_path = "../../data/olx/olx_augmented_cleaned.csv"
+    input_file_path = BASE_DIR / "data" / "olx" / "olx_augmented.csv"
+    output_file_path = BASE_DIR / "data" / "olx" / "olx_augmented_cleaned.csv"
 
     df_cleaned = process_and_save_pipeline(
         input_path=input_file_path, output_path=output_file_path

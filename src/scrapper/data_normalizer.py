@@ -1,105 +1,175 @@
 """
-Data Normalizer
-----------------------------
-Pipeline to sanitize, de-identify, and normalize raw OLX mobile classifieds.
-- Hashes listing IDs with SHA-256 for irreversible anonymization.
-- Converts epoch timestamps to ISO UTC datetime and human-readable dates.
-- Preserves and rounds spatial coordinates (lat/long) for spatial ML.
-- Strips unstructured raw text (titles, descriptions) to prevent PII leakage.
-- Enforces strict numeric types and exports a clean benchmark CSV.
+Spec joiner
+---------------------------------
+Joins normalized Pakistani mobile classifieds (OLX) with clean device specifications.
+- Handles slugs and bare identifiers ('16-pro-max', 's25 ultra', 'pixel-8a')
+- Prepends brand/make to models missing maker context
+- Applies regex normalization and token-sort fuzzy matching via rapidfuzz
+- Preserves local Pakistani market variables (PTA, JV status, spatial coordinates)
 """
 
-import hashlib
-import os
+import re
+from pathlib import Path
 
 import pandas as pd
+from rapidfuzz import fuzz, process
+
+BASE_DIR = Path(__file__).resolve().parents[2]
 
 
-def hash_ad_id(val, salt: str = "pk_classifieds_2026") -> str:
-    """Creates a deterministic, irreversible truncated SHA-256 hash."""
+def normalize_device_key(text: str) -> str:
+    """Normalizes device names for deterministic entity resolution."""
+    if not isinstance(text, str):
+        return ""
+    text = text.lower()
+    # Strip parenthetical annotations e.g. '(China)', '(Global)'
+    text = re.sub(r"\(.*?\)", "", text)
+    # Remove cellular/connectivity suffixes that vary across listings
+    text = re.sub(r"\b(5g|4g|lte)\b", "", text)
+    # Replace separators with whitespace
+    text = re.sub(r"[\-_\/]", " ", text)
+    # Collapse multiple whitespaces
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def clean_str(val) -> str:
     if pd.isna(val):
         return ""
-    raw_str = f"{str(val).strip()}_{salt}"
-    return hashlib.sha256(raw_str.encode("utf-8")).hexdigest()[:16]
+    return str(val).lower().strip()
 
 
-def normalize_classifieds(
-    input_path: str = "../../data/olx/olx_raw.csv",
-    output_path: str = "../../data/olx/olx_anonymized.csv",
-    salt: str = "pk_classifieds_2026",
+def build_classifieds_lookup_key(make: str, model: str) -> str:
+    """Constructs a composite searchable string.
+
+    If 'model' is '16-pro-max' and 'make' is 'apple', resolves to 'apple 16 pro
+    max'.
+    If 'model' is already 'pixel 9 pro xl' and 'make' is 'google', resolves to
+    'google pixel 9 pro xl'.
+    """
+    make_str = clean_str(make)
+    model_str = clean_str(model)
+
+    if model_str.startswith(make_str):
+        combined = model_str
+    else:
+        combined = f"{make_str} {model_str}".strip()
+
+    return normalize_device_key(combined)
+
+
+def merge_pk_classifieds_with_specs(
+    classifieds_path: str | Path = BASE_DIR / "data" / "olx" / "olx_anonymized.csv",
+    specs_path: str | Path = BASE_DIR
+    / "data"
+    / "phone_specs_data"
+    / "phone_spec_dict_transformed.csv",
+    output_path: str | Path = BASE_DIR / "data" / "olx" / "olx_augmented.csv",
+    fuzzy_cutoff: float = 80.0,
 ):
-    print(f"Loading raw classifieds from: {input_path}")
-    df = pd.read_csv(input_path)
-    total_raw = len(df)
+    classifieds_path = Path(classifieds_path)
+    specs_path = Path(specs_path)
+    output_path = Path(output_path)
 
-    # 1. Salted Hash for ad_id (De-identification)
-    print("Hashing ad_ids...")
-    df["ad_id"] = df["ad_id"].apply(lambda x: hash_ad_id(x, salt=salt))
+    print(f"Loading classifieds from: {classifieds_path}")
+    df_cls = pd.read_csv(classifieds_path)
 
-    # 2. Date conversion from created_at_epoch
-    print("Converting timestamps...")
-    if "created_at_epoch" in df.columns:
-        dt_series = pd.to_datetime(
-            df["created_at_epoch"], unit="s", errors="coerce", utc=True
-        )
-        df["listing_date"] = dt_series.dt.strftime("%Y-%m-%d")
-        df["listing_datetime_utc"] = dt_series.dt.strftime("%Y-%m-%d %H:%M:%S")
+    print(f"Loading specs from: {specs_path}")
+    df_specs = pd.read_csv(specs_path)
 
-    # 3. Spatial Coords (Preserve & round to ~11m precision to prevent residential pinning)
-    if "latitude" in df.columns and "longitude" in df.columns:
-        df["latitude"] = pd.to_numeric(df["latitude"], errors="coerce").round(4)
-        df["longitude"] = pd.to_numeric(df["longitude"], errors="coerce").round(4)
-
-    # 4. Standardize text categories
-    df["make"] = df["make"].astype(str).str.lower().str.strip()
-    df["model"] = df["model"].astype(str).str.lower().str.strip()
-    df["condition"] = df["condition"].astype(str).str.lower().str.strip()
-    df["city"] = df["city"].astype(str).str.strip().str.title()
-
-    # 5. Numeric and binary casting
-    for col in ["pta_approved", "is_jv", "hardware_repaired"]:
-        if col in df.columns:
-            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).astype(int)
-
-    for col in ["storage_gb", "battery_health", "cycle_count", "price_pkr"]:
-        if col in df.columns:
-            df[col] = pd.to_numeric(df[col], errors="coerce")
-
-    # 6. Filter Outliers (installment down-payments or test posts under Rs 10,000)
-    valid_mask = (df["price_pkr"] >= 10000) & (df["price_pkr"] <= 2000000)
-    df_clean = df[valid_mask].copy()
-
-    # 7. Select finalized columns (dropping raw_title, raw_description, raw created_at_epoch)
-    final_cols = [
-        "ad_id",
-        "make",
-        "model",
-        "condition",
-        "pta_approved",
-        "city",
-        "latitude",
-        "longitude",
-        "storage_gb",
-        "battery_health",
-        "cycle_count",
-        "is_jv",
-        "hardware_repaired",
-        "listing_date",
-        "listing_datetime_utc",
-        "price_pkr",
+    # Generate matching keys
+    print("Building composite lookup keys...")
+    df_cls["match_key"] = [
+        build_classifieds_lookup_key(m, mod)
+        for m, mod in zip(df_cls["make"], df_cls["model"])
     ]
 
-    available_cols = [c for c in final_cols if c in df_clean.columns]
-    df_clean = df_clean[available_cols]
+    df_specs["match_key"] = df_specs["model_name"].apply(normalize_device_key)
 
-    out_dir = os.path.dirname(output_path)
-    if out_dir:
-        os.makedirs(out_dir, exist_ok=True)
+    # Deduplicate specs to guarantee clean 1-to-1 matching (exclude empty keys)
+    df_specs_unique = (
+        df_specs[df_specs["match_key"] != ""]
+        .drop_duplicates(subset=["match_key"])
+        .copy()
+    )
 
-    print(f"Sanitization Complete: Retained {len(df_clean)}/{total_raw} listings.")
-    df_clean.to_csv(output_path, index=False)
-    print(f"Saved normalized dataset to: {output_path}")
+    cls_unique_keys = df_cls["match_key"].unique()
+    specs_candidates = df_specs_unique["match_key"].tolist()
+
+    print(
+        f"Unique classified entities: {len(cls_unique_keys)} | Unique specs"
+        f" cataloged: {len(specs_candidates)}"
+    )
+
+    # Key mapping resolution
+    mapping = {}
+    matched_exact = 0
+    matched_fuzzy = 0
+    unmatched = 0
+
+    for c_key in cls_unique_keys:
+        if not c_key:
+            mapping[c_key] = None
+            unmatched += 1
+            continue
+
+        # 1. Exact normalized match
+        if c_key in specs_candidates:
+            mapping[c_key] = c_key
+            matched_exact += 1
+        # 2. Fuzzy match fallback
+        elif process is not None and specs_candidates:
+            match = process.extractOne(
+                c_key,
+                specs_candidates,
+                scorer=fuzz.token_sort_ratio,
+                score_cutoff=fuzzy_cutoff,
+            )
+            if match:
+                best_match, score, _ = match
+                mapping[c_key] = best_match
+                matched_fuzzy += 1
+            else:
+                mapping[c_key] = None
+                unmatched += 1
+        else:
+            mapping[c_key] = None
+            unmatched += 1
+
+    print(
+        f"Resolution stats: {matched_exact} exact, {matched_fuzzy} fuzzy (cutoff"
+        f" >={fuzzy_cutoff}), {unmatched} unmatched."
+    )
+
+    # Merge
+    df_cls["spec_key"] = df_cls["match_key"].map(mapping)
+
+    df_merged = df_cls.merge(
+        df_specs_unique,
+        left_on="spec_key",
+        right_on="match_key",
+        how="left",
+        suffixes=("", "_specs"),
+    )
+
+    # Drop temporary merge helper keys
+    drop_cols = ["match_key", "spec_key", "match_key_specs"]
+    df_merged = df_merged.drop(columns=[c for c in drop_cols if c in df_merged.columns])
+
+    # Diagnostics
+    total_listings = len(df_merged)
+    augmented_count = df_merged["chipset"].notna().sum()
+    pct = (augmented_count / total_listings * 100) if total_listings > 0 else 0.0
+
+    print(
+        f"Enrichment Complete: {augmented_count}/{total_listings} listings"
+        f" ({pct:.1f}%) augmented with hardware specs."
+    )
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    df_merged.to_csv(output_path, index=False)
+    print(f"Saved augmented dataset to: {output_path}")
 
 
 if __name__ == "__main__":
-    normalize_classifieds()
+    merge_pk_classifieds_with_specs()

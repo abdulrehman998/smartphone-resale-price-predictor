@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -18,7 +18,9 @@ from sklearn.model_selection import KFold, cross_val_predict
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
 
-model_path = "../../models/latest_model.joblib"
+BASE_DIR = Path(__file__).resolve().parents[2]
+model_path = BASE_DIR / "models" / "latest_model.joblib"
+data_path = BASE_DIR / "data" / "olx" / "olx_augmented_cleaned.csv"
 
 
 def log_price(price):
@@ -49,7 +51,7 @@ cat_cols = ["os_family", "condition", "make", "city", "chipset"]
 
 kf = KFold(n_splits=5, random_state=42, shuffle=True)
 standard_scaler = StandardScaler()
-one_hot_encoder = OneHotEncoder()
+one_hot_encoder = OneHotEncoder(handle_unknown="ignore")
 target_encoder = TargetEncoder(cv=kf)  # type: ignore
 count_encoder = CountEncoder()
 
@@ -98,7 +100,7 @@ kf_cv = KFold(n_splits=5, random_state=42, shuffle=True)
 
 
 def train_and_save_model():
-    df = pd.read_csv("../../data/olx/olx_augmented_cleaned.csv")
+    df = pd.read_csv(data_path)
 
     X = df.drop(columns=["price_pkr"])
     Y = df["price_pkr"]
@@ -125,9 +127,7 @@ def train_and_save_model():
 
     final_pipeline.fit(X, y_log)
 
-    out_dir = os.path.dirname(model_path)
-    if out_dir:
-        os.makedirs(out_dir, exist_ok=True)
+    model_path.parent.mkdir(parents=True, exist_ok=True)
 
     joblib.dump(final_pipeline, model_path)
     print(f"Latest model saved to {model_path}")

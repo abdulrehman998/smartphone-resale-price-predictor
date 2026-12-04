@@ -2,6 +2,7 @@ import json
 import os
 import re
 import time
+from pathlib import Path
 
 import pandas as pd
 import requests
@@ -27,7 +28,8 @@ HEADERS = {
     ),
 }
 
-OUTPUT_CSV = "../../data/olx/olx_raw.csv"
+BASE_DIR = Path(__file__).resolve().parents[2]
+OUTPUT_CSV = str(BASE_DIR / "data" / "olx" / "olx_raw.csv")
 
 
 def build_ndjson(offset=0, page_size=32):

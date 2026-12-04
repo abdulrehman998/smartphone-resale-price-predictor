@@ -8,11 +8,13 @@ Joins normalized Pakistani mobile classifieds (OLX) with clean device specificat
 - Preserves local Pakistani market variables (PTA, JV status, spatial coordinates)
 """
 
-import os
 import re
+from pathlib import Path
 
 import pandas as pd
 from rapidfuzz import fuzz, process
+
+BASE_DIR = Path(__file__).resolve().parents[2]
 
 
 def normalize_device_key(text: str) -> str:
@@ -56,11 +58,18 @@ def build_classifieds_lookup_key(make: str, model: str) -> str:
 
 
 def merge_pk_classifieds_with_specs(
-    classifieds_path: str = "../../data/olx/olx_anonymized.csv",
-    specs_path: str = "../../data/phone_specs_data/phone_spec_dict_transformed.csv",
-    output_path: str = "../../data/olx/olx_augmented.csv",
+    classifieds_path: str | Path = BASE_DIR / "data" / "olx" / "olx_anonymized.csv",
+    specs_path: str | Path = BASE_DIR
+    / "data"
+    / "phone_specs_data"
+    / "phone_spec_dict_transformed.csv",
+    output_path: str | Path = BASE_DIR / "data" / "olx" / "olx_augmented.csv",
     fuzzy_cutoff: float = 80.0,
 ):
+    classifieds_path = Path(classifieds_path)
+    specs_path = Path(specs_path)
+    output_path = Path(output_path)
+
     print(f"Loading classifieds from: {classifieds_path}")
     df_cls = pd.read_csv(classifieds_path)
 
@@ -156,9 +165,7 @@ def merge_pk_classifieds_with_specs(
         f" ({pct:.1f}%) augmented with hardware specs."
     )
 
-    out_dir = os.path.dirname(output_path)
-    if out_dir:
-        os.makedirs(out_dir, exist_ok=True)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     df_merged.to_csv(output_path, index=False)
     print(f"Saved augmented dataset to: {output_path}")

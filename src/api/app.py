@@ -1,21 +1,35 @@
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 from .schemas import PredictionInput
 
+BASE_DIR = Path(__file__).resolve().parents[2]
+MODEL_PATH = BASE_DIR / "models" / "latest_model.joblib"
+SATISFACTION_CSV_PATH = BASE_DIR / "data" / "feedback" / "user_satisfaction.csv"
+PERFORMANCE_CSV_PATH = BASE_DIR / "models" / "model_performance_history.csv"
+
 model_pipeline = None
+
+
+class SatisfactionInput(BaseModel):
+    user_id: str
+    satisfied: bool
+    timestamp: str | None = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global model_pipeline
     try:
-        model_pipeline = joblib.load("../../models/latest_model.joblib")
+        model_pipeline = joblib.load(MODEL_PATH)
         print("Model artifact loaded successfully.")
     except Exception as e:
         print(f"Failed to load model artifact: {e}")
@@ -76,3 +90,120 @@ def make_prediction(data: PredictionInput):
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error occurred: {e}")
+
+
+@app.post("/feedback/satisfaction")
+def record_user_satisfaction(data: SatisfactionInput):
+    try:
+        ts_str = data.timestamp or datetime.now(UTC).isoformat()
+        parsed_dt = pd.to_datetime(ts_str, errors="coerce", utc=True)
+        if pd.isna(parsed_dt):
+            parsed_dt = pd.Timestamp.now(tz="UTC")
+
+        record = {
+            "user_id": data.user_id,
+            "satisfied": bool(data.satisfied),
+            "datetime_utc": parsed_dt.strftime("%Y-%m-%d %H:%M:%S"),
+            "date": parsed_dt.strftime("%Y-%m-%d"),
+        }
+
+        SATISFACTION_CSV_PATH.parent.mkdir(parents=True, exist_ok=True)
+        file_exists = SATISFACTION_CSV_PATH.exists()
+        pd.DataFrame([record]).to_csv(
+            SATISFACTION_CSV_PATH, mode="a", index=False, header=not file_exists
+        )
+
+        return {"status": "recorded", "record": record}
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Error recording satisfaction: {e}"
+        )
+
+
+@app.get("/admin/satisfaction")
+def get_user_satisfaction():
+    try:
+        if not SATISFACTION_CSV_PATH.exists():
+            return {
+                "records": [],
+                "daily_summary": [],
+                "overall": {
+                    "total": 0,
+                    "satisfied": 0,
+                    "unsatisfied": 0,
+                    "satisfaction_rate": 0.0,
+                },
+            }
+
+        df = pd.read_csv(SATISFACTION_CSV_PATH)
+        if df.empty:
+            return {
+                "records": [],
+                "daily_summary": [],
+                "overall": {
+                    "total": 0,
+                    "satisfied": 0,
+                    "unsatisfied": 0,
+                    "satisfaction_rate": 0.0,
+                },
+            }
+
+        df["satisfied_bool"] = (
+            df["satisfied"].astype(str).str.lower().isin(["true", "1", "yes"])
+        )
+
+        daily_grouped = df.groupby("date", as_index=False).agg(
+            total=("satisfied_bool", "count"),
+            satisfied=("satisfied_bool", "sum"),
+        )
+        daily_grouped["unsatisfied"] = (
+            daily_grouped["total"] - daily_grouped["satisfied"]
+        )
+        daily_grouped["satisfaction_rate"] = np.where(
+            daily_grouped["total"] > 0,
+            (daily_grouped["satisfied"] / daily_grouped["total"]) * 100,
+            0.0,
+        )
+        daily_grouped = daily_grouped.sort_values("date")
+
+        total_count = len(df)
+        satisfied_count = int(df["satisfied_bool"].sum())
+        unsatisfied_count = int(total_count - satisfied_count)
+        rate = float((satisfied_count / total_count) * 100) if total_count > 0 else 0.0
+
+        return {
+            "records": df.fillna("").to_dict(orient="records"),
+            "daily_summary": daily_grouped.to_dict(orient="records"),
+            "overall": {
+                "total": total_count,
+                "satisfied": satisfied_count,
+                "unsatisfied": unsatisfied_count,
+                "satisfaction_rate": round(rate, 2),
+            },
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Error loading satisfaction data: {e}"
+        )
+
+
+@app.get("/admin/model-performance")
+def get_model_performance():
+    try:
+        if not PERFORMANCE_CSV_PATH.exists():
+            return {"metrics": []}
+
+        df = pd.read_csv(PERFORMANCE_CSV_PATH)
+        if df.empty:
+            return {"metrics": []}
+
+        if "saved_at_utc" in df.columns:
+            df = df.sort_values("saved_at_utc")
+        elif "saved_date" in df.columns:
+            df = df.sort_values("saved_date")
+
+        return {"metrics": df.where(pd.notna(df), None).to_dict(orient="records")}
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Error loading model performance metrics: {e}"
+        )

@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 
 import joblib
@@ -21,6 +22,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
 BASE_DIR = Path(__file__).resolve().parents[2]
 model_path = BASE_DIR / "models" / "latest_model.joblib"
 data_path = BASE_DIR / "data" / "olx" / "olx_augmented_cleaned.csv"
+metrics_path = BASE_DIR / "models" / "model_performance_history.csv"
 
 
 def log_price(price):
@@ -99,6 +101,13 @@ final_pipeline = Pipeline([("preprocessing", preprocessing_pipeline), ("rfr", rf
 kf_cv = KFold(n_splits=5, random_state=42, shuffle=True)
 
 
+def save_performance_record(metrics: dict, csv_path: Path = metrics_path):
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    record_df = pd.DataFrame([metrics])
+    file_exists = csv_path.exists()
+    record_df.to_csv(csv_path, mode="a", index=False, header=not file_exists)
+
+
 def train_and_save_model():
     df = pd.read_csv(data_path)
 
@@ -131,6 +140,20 @@ def train_and_save_model():
 
     joblib.dump(final_pipeline, model_path)
     print(f"Latest model saved to {model_path}")
+
+    performance_record = {
+        "saved_at_utc": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
+        "saved_date": datetime.now(UTC).strftime("%Y-%m-%d"),
+        "n_samples": len(df),
+        "mae": mae,
+        "mape": mape,
+        "mse": mse,
+        "rmse": rmse,
+        "r2": r2,
+        "r2_log": r2_log,
+    }
+    save_performance_record(performance_record, metrics_path)
+    print(f"Model performance appended to {metrics_path}")
 
 
 if __name__ == "__main__":

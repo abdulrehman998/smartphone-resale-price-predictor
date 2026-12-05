@@ -45,9 +45,9 @@ jobs:
         run: |
           git config --local user.name "github-actions[bot]"
           git config --local user.email "action@github.com"
-          git add models/latest_model.joblib
+          git add models/latest_model.joblib models/model_performance_history.csv
           if ! git diff --cached --quiet; then
-            git commit -m "chore: update trained model artifact [skip ci]"
+            git commit -m "chore: update trained model artifact and metrics [skip ci]"
             git push
           else
             echo "No changes to commit."

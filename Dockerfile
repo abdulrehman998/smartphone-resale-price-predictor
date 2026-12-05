@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.14.7
 
 # Prevent Python from writing .pyc files and buffer stdout/stderr for real-time HF logs
 ENV PYTHONDONTWRITEBYTECODE=1 \

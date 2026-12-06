@@ -1,0 +1,116 @@
+/* Colour tokens from DESIGN_HANDOFF.md (dark theme only). */
+:root {
+  color-scheme: dark;
+
+  --bg: #05060f;
+  --bg-intro: #05060f;
+  --glow-1: rgba(40, 70, 200, 0.22);
+  --glow-2: rgba(110, 70, 220, 0.22);
+  --glow-2-form: rgba(110, 70, 220, 0.18);
+  --floor-line: rgba(90, 200, 255, 0.1);
+
+  --text: #eef1ff;
+  --muted: #a3abd0;
+  --label: #c9d0f0;
+  --hint: #aeb6da;
+  --faint: #8e97bf;
+
+  --card-bg: linear-gradient(160deg, rgba(22, 27, 58, 0.9), rgba(11, 13, 30, 0.92));
+  --card-border: rgba(140, 170, 255, 0.16);
+  --card-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --result-border: rgba(61, 214, 245, 0.28);
+  --result-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8), 0 0 60px -20px rgba(61, 123, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --divider: rgba(140, 170, 255, 0.12);
+  --divider-strong: rgba(140, 170, 255, 0.14);
+
+  --field-bg: rgba(5, 8, 22, 0.6);
+  --field-border: rgba(140, 170, 255, 0.16);
+  --field-border-hover: rgba(140, 170, 255, 0.32);
+  --menu-bg: #0d1028;
+
+  --grad-a: #3d7bff;
+  --grad-b: #9b5cff;
+  --cta-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 14px 40px -12px rgba(61, 123, 255, 0.8);
+  --cta-shadow-hover: inset 0 0 0 1px rgba(255, 255, 255, 0.22), 0 20px 50px -10px rgba(123, 108, 255, 0.95);
+
+  --accent: #3dd6f5;
+  --accent-soft: rgba(61, 214, 245, 0.2);
+  --positive: #34d399;
+  --positive-dot: #34d399;
+  --warn: #f5b84a;
+  --danger: #ff6b85;
+
+  --price: #f5c451;
+  --price-glow: 0 0 28px rgba(245, 196, 81, 0.35);
+  --price-prefix: #9aa3c7;
+
+  --switch-on-bg: rgba(20, 40, 70, 0.35);
+  --switch-on-border: rgba(61, 214, 245, 0.45);
+  --switch-on-track: linear-gradient(90deg, #22d3ee, #3d7bff);
+  --switch-off-bg: rgba(5, 8, 22, 0.4);
+  --switch-off-border: rgba(140, 170, 255, 0.14);
+  --switch-off-track: #2a2f4d;
+
+  --btn2-bg: rgba(16, 20, 44, 0.7);
+  --btn2-border: rgba(140, 170, 255, 0.24);
+  --thumb-border: rgba(140, 170, 255, 0.2);
+
+  --range-box-bg: rgba(5, 8, 22, 0.5);
+  --range-box-border: rgba(140, 170, 255, 0.12);
+  --range-grad: linear-gradient(90deg, #22d3ee, #3d7bff 50%, #9b5cff);
+  --marker-bg: #eef1ff;
+  --marker-ring: 0 0 0 4px rgba(61, 123, 255, 0.35), 0 0 18px rgba(61, 123, 255, 0.8);
+  --marker-border: 0;
+
+  --progress-track: rgba(140, 170, 255, 0.16);
+  --progress-fill: linear-gradient(90deg, #22d3ee, #9b5cff);
+  --progress-glow: 0 0 12px rgba(34, 211, 238, 0.7);
+  --progress-dot-glow: #3dd6f5;
+
+  --stage-glow: rgba(90, 100, 255, 0.32);
+  --stage-shadow: rgba(0, 0, 0, 0.85);
+  --phone-shadow: 0 50px 80px -30px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.6);
+  --pin-bg: #05060f;
+
+  --orb-core: radial-gradient(circle, #b9f6ff, #22d3ee 60%);
+  --orb-glow: 0 0 24px #22d3ee, 0 0 48px rgba(34, 211, 238, 0.5);
+  --orb-ring-a: #22d3ee;
+  --orb-ring-b: #9b5cff;
+
+  --font: 'Schibsted Grotesk', 'Segoe UI', system-ui, sans-serif;
+
+  font-family: var(--font);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: var(--bg);
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

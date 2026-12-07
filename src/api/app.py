@@ -71,7 +71,7 @@ def make_prediction(data: PredictionInput):
             status_code=500, detail="Something went wrong, please try again later"
         )
     try:
-        input_df = pd.DataFrame(data.model_dump())
+        input_df = pd.DataFrame([data.model_dump()])
         pred_log = model_pipeline.predict(input_df)[0]
         pred_price = float(inverse_log_price(pred_log))
 

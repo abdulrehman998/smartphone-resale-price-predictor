@@ -9,3 +9,6 @@ __pycache__/
 *.ipynb
 *.png
 pyrightconfig.json
+
+# Frontend (deployed separately to GitHub Pages)
+frontend/
